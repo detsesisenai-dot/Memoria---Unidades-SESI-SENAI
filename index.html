@@ -72,7 +72,7 @@ em{font-style:normal}button.festivo em{background:#fff;color:#002460;border-radi
 <header><div class="wrap">
   <div class="brand"><div class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></div><div><b>Memória das Unidades</b><span>Repositório para a Diretoria</span></div></div>
   <img id="logo" class="marca" width="578" height="87" alt="SESI SENAI · UN Global Compact Rede Brasil · Hub ODS Goiás, em parceria com FIEG">
-  <nav id="nav"><a href="#inicio"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Painel</a><a href="#calendario"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>Aniversários</a><a href="#relatorio"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>Relatório PDF</a><a href="#importar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Importar documentos</a></nav>
+  <nav id="nav"><a href="#inicio"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Painel</a><a href="#calendario"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>Aniversários</a><a href="#relatorio"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>Relatório PDF</a><a href="#importar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Importar documentos</a><a href="#gerenciar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.800 2.800 0 0 0-4-4L4 16zM14 6l4 4"/></svg>Gerenciar base</a></nav>
 </div></header>
 <main class="wrap" id="app"><p class="muted">Carregando o acervo…</p></main>
 <div id="toast" role="status"></div>
@@ -546,16 +546,101 @@ function acao(a,id,u){
   if(a==='delP')confirmar('Excluir este apontamento?',()=>{u.pendencias=u.pendencias.filter(x=>x.id!==id);return saveUnit(u)});
 }
 let lastView='';
+/* ---------- gerenciar a base ---------- */
+const arquivoURL=urlDe;
+const idsArquivos=u=>[...(u.docs||[]).map(d=>d.assetId),u.capaId].filter(Boolean);
+async function liberarArquivos(ids,restam){
+  const usados=new Set(restam.flatMap(idsArquivos));
+  for(const id of new Set(ids))if(!usados.has(id))try{await assets.delete(id)}catch(e){}
+}
+function gerenciar(){
+  if(!canEdit)return '<h1>Gerenciar base</h1><p>Disponível apenas para quem tem permissão de editor neste aplicativo.</p>';
+  return `<h1>Gerenciar base</h1>
+  <div class="card mb scroll"><h2>${ic('build')}Bases por unidade</h2>${units.length?`<table><tr><th>Unidade</th><th>Documentos</th><th>Marcos</th><th>Ações</th></tr>${units.map(u=>`<tr><td><b>${esc(u.nome)}</b><div class="small muted">${esc(u.cidade)}</div></td><td>${(u.docs||[]).length}</td><td>${(u.marcos||[]).length}</td><td><div class="row"><button data-g="editar" data-id="${esc(u.id)}">${ic('pen')}Editar</button><button data-g="docs" data-id="${esc(u.id)}" ${(u.docs||[]).length?'':'disabled'}>Limpar documentos</button><button class="danger" data-g="excluir" data-id="${esc(u.id)}">${ic('trash')}Excluir</button></div></td></tr>`).join('')}</table>`:'<p class="muted">A base está vazia. Importe documentos ou restaure uma cópia.</p>'}</div>
+  <div class="card mb"><h2>${ic('file')}Cópia de segurança</h2><p class="muted">Guarda as unidades e os arquivos em um .zip. Faça uma cópia antes de excluir ou limpar.</p><div class="row">${downloads?`<button class="primary" id="copia" ${units.length?'':'disabled'}>Baixar cópia da base</button>`:''}<label class="f" style="margin:0">Restaurar uma cópia (.zip)<input type="file" id="restaurar" accept=".zip"></label></div><p id="gstatus" class="muted" role="status"></p></div>
+  <div class="card mb" style="border-left:5px solid var(--red)"><h2>${ic('alert')}Limpar toda a base</h2><p class="muted">Exclui todas as unidades, marcos, documentos e arquivos. Não é possível desfazer sem uma cópia de segurança.</p><button class="danger" id="limpar" ${units.length?'':'disabled'}>${ic('trash')}Limpar toda a base</button></div>`;
+}
+async function excluirBase(lista){
+  const apagadas=[];
+  try{for(const u of lista){await db.doc('unidades/'+u.id).delete();apagadas.push(u)}}
+  catch(e){toast('Não foi possível excluir tudo. Verifique sua permissão de edição.')}
+  const fora=new Set(apagadas.map(u=>u.id));
+  await liberarArquivos(apagadas.flatMap(idsArquivos),units.filter(u=>!fora.has(u.id)));
+  selRel=null;return apagadas.length===lista.length;
+}
+async function baixarCopia(){
+  const st=m=>{const e=$('#gstatus');if(e)e.textContent=m},zip=new JSZip(),arquivos={},base={};
+  try{
+    const ids=[...new Set(units.flatMap(idsArquivos))];
+    for(const [i,id] of ids.entries()){
+      st(`Copiando arquivo ${i+1} de ${ids.length}…`);
+      const r=await fetch(arquivoURL(id));if(!r.ok)throw 0;
+      const b=await r.blob();arquivos[id]=b.type;zip.file('arquivos/'+id,b);
+    }
+    for(const {id,...d} of units)base[id]=d;
+    zip.file('base.json',JSON.stringify({formato:'memoria-unidades',unidades:base,arquivos}));
+    await downloads.save({filename:'copia-base-unidades.zip',data:await zip.generateAsync({type:'blob'})});
+    st('Cópia gerada.');
+  }catch(e){st(e&&e.code==='declined'?'':'A cópia não foi gerada: um dos arquivos não pôde ser lido.')}
+}
+async function restaurarCopia(file){
+  const st=m=>{const e=$('#gstatus');if(e)e.textContent=m},idOk=v=>/^[\w-]+$/.test(v);
+  let zip,dados;
+  try{zip=await JSZip.loadAsync(file);dados=JSON.parse(await zip.file('base.json').async('string'));
+    if(dados.formato!=='memoria-unidades'||!Object.entries(dados.unidades).every(([id,u])=>idOk(id)&&[...(u.docs||[]),...(u.marcos||[])].every(x=>idOk(x.id))))throw 0}
+  catch(e){return st('Este arquivo não é uma cópia da base.')}
+  const lista=Object.entries(dados.unidades);
+  const m=modal(`<h2>Restaurar cópia</h2><p>${lista.length} unidade(s) serão incluídas. As que já existem serão substituídas pelo conteúdo da cópia.</p><div class="row"><button class="primary" id="ok">Restaurar</button><button id="no">Cancelar</button></div>`);
+  m.querySelector('#no').onclick=closeModal;
+  m.querySelector('#ok').onclick=async()=>{
+    closeModal();
+    const atuais=new Set(units.flatMap(idsArquivos)),novo={};let falhas=0,n=0;
+    const enviar=async id=>{
+      if(!id||atuais.has(id))return id;
+      if(!(id in novo)){
+        try{const f=zip.file('arquivos/'+id),b=new Blob([await f.async('arraybuffer')],{type:dados.arquivos[id]});st(`Enviando arquivo ${++n}…`);novo[id]=(await assets.upload(b)).id}
+        catch(e){novo[id]=null;falhas++}
+      }
+      return novo[id];
+    };
+    for(const [id,u] of lista){
+      for(const d of u.docs||[])if(d.assetId)d.assetId=await enviar(d.assetId);
+      if(u.capaId){const c=await enviar(u.capaId);if(c)u.capaId=c;else delete u.capaId}
+      if(!await saveUnit({...u,id}))return;
+    }
+    selRel=null;toast(falhas?`Restaurado, mas ${falhas} arquivo(s) não puderam ser enviados.`:'Base restaurada.');
+  };
+}
+function ligarGerenciar(){
+  document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{
+    const u=clone(units.find(x=>x.id===b.dataset.id));
+    if(b.dataset.g==='editar')formulario('Editar unidade',camposUnidade(u),o=>saveUnit({...u,...o}));
+    if(b.dataset.g==='docs')confirmar(`Excluir os ${u.docs.length} documentos de "${u.nome}"? Os dados da unidade e os marcos são mantidos.`,async()=>{
+      const ids=(u.docs||[]).map(d=>d.assetId).filter(Boolean),limpa={...u,docs:[],marcos:(u.marcos||[]).map(m=>({...m,docIds:[]}))};
+      if(await saveUnit(limpa))await liberarArquivos(ids,units.map(x=>x.id===u.id?limpa:x))});
+    if(b.dataset.g==='excluir')confirmar(`Excluir "${u.nome}" com seus marcos e documentos? Não é possível desfazer.`,async()=>{await excluirBase([u])});
+  });
+  if($('#copia'))$('#copia').onclick=baixarCopia;
+  if($('#restaurar'))$('#restaurar').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restaurarCopia(f)};
+  if($('#limpar'))$('#limpar').onclick=()=>{
+    const m=modal(`<h2>Limpar toda a base</h2><p>Serão excluídas <b>${units.length} unidades</b> e <b>${allDocs().length} documentos</b>. Para confirmar, digite LIMPAR.</p><label class="f">Confirmação<input id="conf" autocomplete="off"></label><div class="row"><button class="primary" id="ok" disabled>Excluir tudo</button><button id="no">Cancelar</button></div>`);
+    const ok=m.querySelector('#ok');
+    m.querySelector('#conf').oninput=e=>ok.disabled=e.target.value.trim().toUpperCase()!=='LIMPAR';
+    m.querySelector('#no').onclick=closeModal;
+    ok.onclick=async()=>{closeModal();if(await excluirBase(clone(units)))toast('Base limpa.')};
+  };
+}
 function render(){
   if(!loaded)return;
   let h=location.hash.slice(1)||'inicio',doc=null;
   if(h.startsWith('doc-')){doc=h.slice(4);h=findDoc(doc)?.unit.id||'inicio'}
   const u=units.find(x=>x.id===h);
-  const views={inicio:painel,calendario,relatorio,importar};
+  const views={inicio:painel,calendario,relatorio,importar,gerenciar};
   const view=u?'ficha':views[h]?h:'inicio';
   $('#app').innerHTML=u?ficha(u):views[view]();
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+view));
   ligar(view,u);
+  if(view==='gerenciar')ligarGerenciar();
   if(h!==lastView){scrollTo(0,0);lastView=h}
   if(doc)abrirDoc(doc);
 }
